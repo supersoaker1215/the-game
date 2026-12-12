@@ -425,6 +425,18 @@ run_suite sim/trick-pace.js
 echo "=== pass-screen.js (the hand-off screen: one renderer, safe names, neon kit) ==="
 run_suite sim/pass-screen.js
 
+echo "=== glow-batch.js (card glow: reads batched before writes, memoized per card) ==="
+run_suite sim/glow-batch.js
+
+echo "=== shake-noreflow.js (a screen shake never forces a whole-game layout) ==="
+run_suite sim/shake-noreflow.js
+
+echo "=== strip-batch.js (forecast strip measures all lanes, then pins all cells) ==="
+run_suite sim/strip-batch.js
+
+echo "=== composited-moments.js (round echo, block deflect, result scan: transform/opacity only) ==="
+run_suite sim/composited-moments.js
+
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js
 

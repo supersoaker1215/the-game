@@ -2814,27 +2814,28 @@ body.round-transition .board-section::before {
   mix-blend-mode: overlay;
 }
 .game-over-title::after {
+  /* THE SCAN LINE RIDES THE COMPOSITOR. It animated `top`, a layout per
+     frame for as long as the result was up (the loop is infinite). Now the
+     pseudo spans the whole title, the 2px line is painted at its top edge,
+     and the element translates by 100% of ITSELF — which, at full height, is
+     exactly the old top: 0 → 100% sweep. (sim/composited-moments.js) */
   background: linear-gradient(180deg,
-    transparent 0%,
-    rgba(255,255,255,0.55) 48%,
-    rgba(255,255,255,0.95) 50%,
-    rgba(255,255,255,0.55) 52%,
-    transparent 100%);
-  height: 2px;
+    transparent 0px,
+    rgba(255,255,255,0.55) 0.5px,
+    rgba(255,255,255,0.95) 1px,
+    rgba(255,255,255,0.55) 1.5px,
+    transparent 2px) top / 100% 2px no-repeat;
+  height: 100%;
   top: 0;
   filter: blur(1px);
+  will-change: transform;
   animation: gameOverScan 3s linear infinite;
 }
-/* Perf note: this animates `top` (forces layout per frame) instead
-   of transform. Left as-is intentionally — fires once per game on
-   the game-over screen, not in any hot path. Migration would need
-   a JS-set `--gst-h` custom property since transform translates by
-   the element's own height (2px), not the parent's height. */
 @keyframes gameOverScan {
-  0%   { top: 0%; opacity: 0; }
+  0%   { transform: translateY(0);    opacity: 0; }
   10%  { opacity: 1; }
   90%  { opacity: 1; }
-  100% { top: 100%; opacity: 0; }
+  100% { transform: translateY(100%); opacity: 0; }
 }
 
 /* ---- #9 Empty-state SVG illustrations ---- */

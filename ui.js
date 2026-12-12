@@ -3658,10 +3658,7 @@ const UI = {
     if (isLand && now < (this._shakeUntil || 0)) return;
     if (isLand) {
       const lc = 'screen-shake-' + intensity;
-      area.classList.remove('screen-shake', 'screen-shake-light', 'screen-shake-heavy',
-        'screen-shake-land-s', 'screen-shake-land-m', 'screen-shake-land-l');
-      void area.offsetWidth;
-      area.classList.add(lc);
+      this._restartShakeClass(area, lc);
       setTimeout(() => area.classList.remove(lc), 200);
       return;
     }
@@ -3671,13 +3668,25 @@ const UI = {
     const cls = intensity === 'heavy' ? 'screen-shake-heavy'
       : intensity === 'light' ? 'screen-shake-light'
       : 'screen-shake';
-    area.classList.remove('screen-shake', 'screen-shake-light', 'screen-shake-heavy',
-      'screen-shake-land-s', 'screen-shake-land-m', 'screen-shake-land-l');
-    void area.offsetWidth;
-    area.classList.add(cls);
+    this._restartShakeClass(area, cls);
     const dur = intensity === 'heavy' ? 460 : intensity === 'light' ? 220 : 300;
     this._shakeUntil = now + dur;
     setTimeout(() => area.classList.remove(cls), dur);
+  },
+
+  // RESTART A SHAKE WITHOUT A LAYOUT. `void area.offsetWidth` on #game-area
+  // laid out the whole game synchronously on every landing and hit (211ms of
+  // a profiled 45s match). Every shake class has its own keyframes, so a
+  // DIFFERENT class starts fresh the moment it is added. Only the SAME class
+  // needs taking off and putting back, and a frame between the two restarts
+  // it without forcing layout. (sim/shake-noreflow.js)
+  _SHAKE_CLASSES: ['screen-shake', 'screen-shake-light', 'screen-shake-heavy',
+    'screen-shake-land-s', 'screen-shake-land-m', 'screen-shake-land-l'],
+  _restartShakeClass(area, cls) {
+    const same = area.classList.contains(cls);
+    area.classList.remove(...this._SHAKE_CLASSES);
+    if (!same) { area.classList.add(cls); return; }
+    requestAnimationFrame(() => area.classList.add(cls));
   },
 
   _jawsJumpscare(laneIdx, owner) {
@@ -7389,8 +7398,30 @@ const UI = {
   //
   // Runs from applyTronFx, which already walks every card after every render
   // — so any surface, present or future, is covered without knowing about it.
+  // READ EVERYTHING, THEN WRITE EVERYTHING. Each getComputedStyle after an
+  // inline write forces a fresh style recalc, so reading and writing card by
+  // card recalculated once PER CARD on every render — 571ms of main thread in
+  // a profiled 45s match, the largest single cost in the game. Phase 1 only
+  // reads; phase 2 only writes; the browser recalculates once.
+  // (sim/glow-batch.js)
   _applyCardGlow() {
     if (typeof document === 'undefined') return;
+    const jobs = [];
+    // MEMOIZED PER CARD. Even batched, the one read after a render forces a
+    // full style recalc. The colour can only change if something in this key
+    // does — the card's classes and inline style, its slot's and lane's
+    // classes, the body's classes, the theme variables on the root — so a card
+    // whose key is unchanged reuses its last answer and nothing is read.
+    // (sim/glow-batch.js)
+    // Card WIDTHS come from inline vars on #game-area (--board-card-w,
+    // --hand-card-w, re-solved on every resize) and from media queries, so
+    // those are in the key too.
+    const de = document.documentElement;
+    const ga = document.getElementById('game-area');
+    const css = (el) => (el && el.style && el.style.cssText) || '';
+    const ctx = (document.body.className || '') + '#' + css(de)
+      + '#' + css(ga) + '#' + window.innerWidth + 'x' + window.innerHeight;
+    // ---- PHASE 1: READ ----
     document.querySelectorAll('.card[data-card-name], .trick-card[data-trick-name]').forEach((card) => {
       const host = card.parentElement;
       if (!host || host === document.body) return;
@@ -7404,6 +7435,20 @@ const UI = {
       // out), but the halo radius is 0.08 of the card's width and they sit
       // clear of the silhouette, so it doesn't carry onto them.
       if (host.querySelectorAll('.card, .trick-card').length !== 1) return;
+      const lane = host.parentElement;
+      const key = ctx + '|' + card.className + '|' + css(card)
+        + '|' + host.className + '|' + ((lane && lane.className) || '');
+      const memo = card._cgMemo;
+      if (memo && memo.key === key) { jobs.push({ card, host, rgb: memo.rgb, w: memo.w }); return; }
+      let cs;
+      try { cs = getComputedStyle(card); } catch (e) { return; }
+      const rgb = (cs.getPropertyValue('--portrait-frame-rgb') || '').trim();
+      const w = parseFloat(cs.getPropertyValue('--card-w')) || 110;
+      card._cgMemo = { key, rgb, w };
+      jobs.push({ card, host, rgb, w });
+    });
+    // ---- PHASE 2: WRITE ----
+    jobs.forEach(({ card, host, rgb, w }) => {
       // THE IDLE VIBE RIDES THE SLOT at Normal (style.css: VIBES RIDE THE SLOT),
       // so the slot needs the card's desync phase. Copied only when it
       // changed — rewriting it would restart the slot's loop every render.
@@ -7414,11 +7459,7 @@ const UI = {
           else host.style.removeProperty('--vibe-delay');
         }
       }
-      let cs;
-      try { cs = getComputedStyle(card); } catch (e) { return; }
-      const rgb = (cs.getPropertyValue('--portrait-frame-rgb') || '').trim();
       if (!rgb) return;
-      const w = parseFloat(cs.getPropertyValue('--card-w')) || 110;
       // A card that cannot be played is greyed by its own filter; a container
       // glowing at full strength behind it would undo that read, so the halo
       // goes with it.
@@ -15502,10 +15543,15 @@ const UI = {
       const padT = parseFloat(cs.paddingTop) || 0;
       const padB = parseFloat(cs.paddingBottom) || 0;
       const stripRect = strip.getBoundingClientRect();
+      // EVERY LANE IS MEASURED BEFORE ANY CELL MOVES. Reading a lane's rect
+      // after the previous cell's write forced a layout per lane; the lanes
+      // don't depend on the cells, so one batch of reads, then the writes.
+      // (sim/strip-batch.js)
+      const laneRects = [];
+      cellEls.forEach((cell, i) => { laneRects[i] = lanes[i] ? lanes[i].getBoundingClientRect() : null; });
       cellEls.forEach((cell, i) => {
-        const lane = lanes[i];
-        if (!lane) return;
-        const r = lane.getBoundingClientRect();
+        const r = laneRects[i];
+        if (!r) return;
         cell.style.position = 'absolute';
         cell.style.top = padT + 'px';
         cell.style.bottom = padB + 'px';
