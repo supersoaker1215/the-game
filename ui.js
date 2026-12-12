@@ -13361,6 +13361,17 @@ const UI = {
     step();
   },
 
+  // Drop every queued announcement and take down the toast that is up. The
+  // active item's safety-net timer in _stage still fires and finds the queue
+  // empty, so nothing is left wedged.
+  _silenceStage() {
+    this._stageQ = [];
+    this._stageBusy = false;
+    clearTimeout(this._aiTrickTimeout);
+    const toast = document.getElementById('ai-trick-toast');
+    if (toast) { toast.classList.remove('active'); toast.style.display = 'none'; }
+  },
+
   showAITrickToast(name, desc, kind) {
     const toast = document.getElementById('ai-trick-toast');
     if (!toast) return;
@@ -15714,6 +15725,10 @@ const UI = {
       overlay.style.display = 'none';
       return;
     }
+    // THE MATCH IS OVER, SO IS THE NEWS. Announcements queued on UI._stage
+    // draw at z-index 600, above this overlay, and would keep popping one by
+    // one over the result panel. (sim/gameover-quiet.js)
+    this._silenceStage();
     // Rematch is available everywhere except roguelite. Online 1v1 and 2v2
     // stay in the SAME room: the authority (host / p1) re-runs the draft and
     // its broadcast carries the peer(s) in. rematch() routes each mode.

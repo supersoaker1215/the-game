@@ -413,6 +413,12 @@ run_suite sim/menu-scene.js
 echo "=== move-styles.js (per-card move animations + Catwoman energy theft) ==="
 run_suite sim/move-styles.js
 
+echo "=== touch-result.js (the Victory/Defeat panel is readable on a phone) ==="
+run_suite sim/touch-result.js
+
+echo "=== gameover-quiet.js (no announcement pops over the result panel) ==="
+run_suite sim/gameover-quiet.js
+
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js
 
