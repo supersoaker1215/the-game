@@ -419,6 +419,12 @@ run_suite sim/touch-result.js
 echo "=== gameover-quiet.js (no announcement pops over the result panel) ==="
 run_suite sim/gameover-quiet.js
 
+echo "=== trick-pace.js (trick reveals follow AI speed; a tap skips one) ==="
+run_suite sim/trick-pace.js
+
+echo "=== pass-screen.js (the hand-off screen: one renderer, safe names, neon kit) ==="
+run_suite sim/pass-screen.js
+
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js
 

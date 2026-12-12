@@ -1109,23 +1109,13 @@ const UI_2V2 = {
     const nextPlayerKey = Game._2v2ActivePlayer();
     const nextName = nextPlayerKey ? tt.players[nextPlayerKey].name : 'Next Player';
     const team = nextPlayerKey ? tt.players[nextPlayerKey].team : 'A';
-    const teamColor = team === 'A' ? '#4fc3f7' : '#f44336';
 
-    el.innerHTML = `
-      <div class="twov2-pass-panel">
-        <div class="twov2-pass-icon">🔒</div>
-        <div class="twov2-pass-heading">Hand off the device</div>
-        <div class="twov2-pass-name" style="color:${teamColor}">
-          ${nextName}'s Turn
-        </div>
-        <div class="twov2-pass-sub">
-          Don't show the screen until ${nextName} is holding it.
-        </div>
-        <button class="twov2-btn twov2-btn-pri twov2-ready-btn"
-                onclick="Game.confirm2v2Pass()">
-          I'm Ready — Show My Cards
-        </button>
-      </div>`;
+    el.innerHTML = UI._passPanelHtml({
+      name: nextName, title: 'Turn',
+      rgb: team === 'A' ? '79,195,247' : '244,67,54',
+      sub: (n) => `Don't show the screen until ${n} is holding it.`,
+      button: "I'm Ready — Show My Cards", onclick: 'Game.confirm2v2Pass()',
+    });
   },
 
   _render2v2Draft(el, s, tt) {
@@ -1180,25 +1170,14 @@ const UI_2V2 = {
     const pickerKey = d.pickerOrder[d.pickerIdx];
     const picker = tt.players[pickerKey];
     const team = picker.team;
-    const teamColor = team === 'A' ? '#4fc3f7' : '#f44336';
     const isCards = d.phase === 'cards';
 
-    el.innerHTML = `
-      <div class="twov2-pass-panel">
-        <div class="twov2-pass-icon">🔒</div>
-        <div class="twov2-pass-heading">Hand off the device</div>
-        <div class="twov2-pass-name" style="color:${teamColor}">
-          ${picker.name}'s Draft Turn
-        </div>
-        <div class="twov2-pass-sub">
-          ${picker.name} is picking ${isCards ? 'card ' + d.round + ' of 4' : 'trick ' + d.round + ' of 2'}.
-          Don't show the screen until they're holding it.
-        </div>
-        <button class="twov2-btn twov2-btn-pri twov2-ready-btn"
-                onclick="Game.confirm2v2DraftPass()">
-          I'm Ready — Show My Choices
-        </button>
-      </div>`;
+    el.innerHTML = UI._passPanelHtml({
+      name: picker.name, title: 'Draft Turn',
+      rgb: team === 'A' ? '79,195,247' : '244,67,54',
+      sub: () => `Picking ${isCards ? 'card ' + d.round + ' of 4' : 'trick ' + d.round + ' of 2'}. Don't show the screen until they're holding it.`,
+      button: "I'm Ready — Show My Choices", onclick: 'Game.confirm2v2DraftPass()',
+    });
   },
 
   _render2v2OnlineLobby(el, s, tt) {

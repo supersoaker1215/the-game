@@ -105,6 +105,8 @@ var NOT_FX = {
   // per-client by design, and saying so here is the point: an exemption with a
   // reason is checkable, an unscanned file is not.
   _whenAnnouncementsIdle: 1,  // ai.js — local pacing: waits for THIS client's notices to clear
+  trickNoticeMs: 1,           // ai.js — a QUERY (this client's reveal hold at its AI speed), the cap
+                              // on that same local wait; draws nothing
   _renderLeaderboard: 1,      // leaderboard.js — a local modal, drawn from data every client fetches
   _renderMenuLeaderboard: 1,  // leaderboard.js — likewise, the always-on menu panel
   fxRemainingMs: 1,           // game.js — a QUERY (how long the director still plays), read by the

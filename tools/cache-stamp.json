@@ -20,8 +20,8 @@
     "hash": "846fc3b7"
   },
   "style-06-cast-fx.css": {
-    "v": 10,
-    "hash": "855383cc"
+    "v": 11,
+    "hash": "c00b4c0a"
   },
   "style-07-playfield.css": {
     "v": 8,
@@ -60,8 +60,8 @@
     "hash": "1868a7a4"
   },
   "ai.js": {
-    "v": 79,
-    "hash": "45d17cd3"
+    "v": 80,
+    "hash": "e570a8ec"
   },
   "roguelite.js": {
     "v": 132,
@@ -92,8 +92,8 @@
     "hash": "654a93b8"
   },
   "ui-2v2.js": {
-    "v": 2,
-    "hash": "250d3538"
+    "v": 3,
+    "hash": "272bbd1d"
   },
   "ui-menu.js": {
     "v": 2,
@@ -116,8 +116,8 @@
     "hash": "10d54608"
   },
   "ui.js": {
-    "v": 1737,
-    "hash": "6240d270"
+    "v": 1738,
+    "hash": "05eda776"
   },
   "board-v2.js": {
     "v": 33,

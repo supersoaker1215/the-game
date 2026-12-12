@@ -5595,6 +5595,34 @@ const UI = {
     this._2v2TrackerApplyGeom(el);
   },
 
+  // ---- THE HAND-OFF SCREEN (shared) ----
+  // One renderer for every pass gate: 1v1 hotseat, 2v2 turn, 2v2 draft.
+  // opts: name (raw, escaped here), title ('Turn' / 'Draft Turn'), sub (fn of
+  // the escaped name), button, onclick, rgb ('r,g,b' team colour; omitted ->
+  // the player's theme colour). Names are typed by players, so they are
+  // escaped. A seat called "You" reads "Your Turn". (sim/pass-screen.js)
+  _passPanelHtml(opts) {
+    const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const raw = opts.name || 'Next Player';
+    const n = esc(raw);
+    const whose = (raw === 'You') ? 'Your' : `${n}'s`;
+    const style = opts.rgb ? ` style="--pass-rgb:${opts.rgb}"` : '';
+    return `
+      <div class="twov2-pass-panel"${style}>
+        <svg class="twov2-pass-lock" viewBox="0 0 48 48" aria-hidden="true">
+          <path class="tpl-shackle" d="M15 21v-6a9 9 0 0 1 18 0v6" fill="none" stroke-width="3" stroke-linecap="round"/>
+          <rect class="tpl-body" x="10" y="21" width="28" height="20" rx="3" fill="none" stroke-width="3"/>
+          <circle class="tpl-key" cx="24" cy="30" r="2.6"/>
+          <path class="tpl-key" d="M24 32v4" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <div class="twov2-pass-heading">Hand off the device</div>
+        <div class="twov2-pass-name">${whose} ${esc(opts.title || 'Turn')}</div>
+        <div class="twov2-pass-sub">${opts.sub ? opts.sub(n) : ''}</div>
+        <button class="twov2-btn twov2-btn-pri twov2-ready-btn" onclick="${opts.onclick}">${esc(opts.button)}</button>
+      </div>`;
+  },
+
   // ---- 1v1 local pass gate (hotseat) ----
   // Reuses the 2v2 pass-screen chrome inside a fixed opaque overlay so it
   // covers whatever screen is behind it (draft or board) without touching
@@ -5608,19 +5636,11 @@ const UI = {
       document.body.appendChild(ov);
     }
     const name = (s.pendingHotseatPass && s.pendingHotseatPass.name) || 'Next Player';
-    ov.innerHTML = `
-      <div class="twov2-pass-panel">
-        <div class="twov2-pass-icon">🔒</div>
-        <div class="twov2-pass-heading">Hand off the device</div>
-        <div class="twov2-pass-name">${name}'s Turn</div>
-        <div class="twov2-pass-sub">
-          Don't show the screen until ${name} is holding it.
-        </div>
-        <button class="twov2-btn twov2-btn-pri twov2-ready-btn"
-                onclick="Game.confirmHotseatPass()">
-          I'm Ready — Show My Cards
-        </button>
-      </div>`;
+    ov.innerHTML = this._passPanelHtml({
+      name, title: 'Turn',
+      sub: (n) => `Don't show the screen until ${n} is holding it.`,
+      button: "I'm Ready — Show My Cards", onclick: 'Game.confirmHotseatPass()',
+    });
   },
   _removeHotseatPass() {
     const ov = document.getElementById('hotseat-pass-overlay');
@@ -12605,6 +12625,14 @@ const UI = {
   // deciding. The reveal lives in the gutter column, not over the board, so
   // leaving it up blocks nothing.
   TRICK_NOTICE_MS: 7000,
+  // ...scaled by the AI-speed setting, which is the player's own answer to
+  // "how long do I want to watch the other side's turn". Normal is the
+  // authored 7s; fast halves it; slow gives a little more. Every hold and the
+  // AI's wait read this one method, so they cannot drift. (sim/trick-pace.js)
+  trickNoticeMs() {
+    const k = { fast: 0.5, normal: 1, slow: 1.2 }[this.settings && this.settings.aiSpeed] || 1;
+    return Math.round(this.TRICK_NOTICE_MS * k);
+  },
 
   // Paces the AI's trick loop on the ANNOUNCEMENTS rather than a guessed
   // number: one trick, its notice, then the next — otherwise several tricks
@@ -12645,7 +12673,7 @@ const UI = {
     // holdMs on the ITEM, not on the shared 2100 default — that default is also
     // showCardReveal's (every non-trick reveal), and raising it would slow all
     // of them.
-    this._trickRevealQueue.push({ name, desc: desc || '', cost, mine: !!mine, who: who || null, holdMs: this.TRICK_NOTICE_MS });
+    this._trickRevealQueue.push({ name, desc: desc || '', cost, mine: !!mine, who: who || null, holdMs: this.trickNoticeMs() });
     if (!this._trickRevealActive) this._nextTrickReveal();
   },
   // Reveal a CARD the same way tricks are revealed — full art + a custom label —
@@ -12798,11 +12826,23 @@ const UI = {
     this._revealHome().appendChild(wrap);
     this._fitRevealToColumn(wrap);
     if (item.onShow) { try { item.onShow(); } catch (e) {} }
-    // Hold, then exit + advance the queue.
-    setTimeout(() => {
+    // Hold, then exit + advance the queue. TAP TO SKIP: the card takes a tap
+    // and leaves at once, so a reveal never holds a player who has read it.
+    // `gone` makes the exit run once, so the skipped panel's own hold timer
+    // can't take down the reveal that replaced it.
+    let gone = false;
+    const leave = () => {
+      if (gone) return;
+      gone = true;
       wrap.classList.add('tr-exit');
       setTimeout(() => { wrap.remove(); this._nextTrickReveal(); }, 240);
-    }, hold);
+    };
+    const revealCard = wrap.querySelector('.trick-reveal-card');
+    if (revealCard) {
+      revealCard.title = 'Tap to skip';
+      revealCard.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); leave(); });
+    }
+    setTimeout(() => { leave(); }, hold);
   },
 
   // ===================== TITAN ENTRANCE (cost 9-10) =====================
