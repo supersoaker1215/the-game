@@ -437,6 +437,9 @@ run_suite sim/strip-batch.js
 echo "=== composited-moments.js (round echo, block deflect, result scan: transform/opacity only) ==="
 run_suite sim/composited-moments.js
 
+echo "=== idle-ring.js (the AI-thinking ring only spins while the AI is thinking) ==="
+run_suite sim/idle-ring.js
+
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js
 

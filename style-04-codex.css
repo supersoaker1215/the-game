@@ -819,8 +819,13 @@ body.ai-thinking .ai-thinking-ring { opacity: 1; }
   stroke: #ff8a7a;
   stroke-width: 2.5;
   stroke-dasharray: 62 251;
-  animation: aiThinkingRing 1.4s linear infinite;
   filter: drop-shadow(0 0 5px rgba(231, 76, 60, 0.85));
+}
+/* The loop runs only while the ring is SHOWN. Unscoped, it spun for the whole
+   match at opacity 0 — a style recalc every frame for something invisible.
+   (sim/idle-ring.js) */
+body.ai-thinking .ai-thinking-ring circle {
+  animation: aiThinkingRing 1.4s linear infinite;
 }
 
 /* ---- 14. Ambient floating motes ----
