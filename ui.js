@@ -7407,11 +7407,11 @@ const UI = {
   _applyCardGlow() {
     if (typeof document === 'undefined') return;
     const jobs = [];
-    // MEMOIZED PER CARD. Even batched, the one read after a render forces a
-    // full style recalc. The colour can only change if something in this key
-    // does — the card's classes and inline style, its slot's and lane's
-    // classes, the body's classes, the theme variables on the root — so a card
-    // whose key is unchanged reuses its last answer and nothing is read.
+    // CACHED BY KEY. Even batched, one read after a render forces a full
+    // style recalc. The colour is a function of this key — the card's name,
+    // classes and inline style, its slot's and lane's classes, its nearest
+    // id'd ancestor, the body's classes, the theme vars on the root — so a
+    // known key reuses its answer, even on a freshly rebuilt node.
     // (sim/glow-batch.js)
     // Card WIDTHS come from inline vars on #game-area (--board-card-w,
     // --hand-card-w, re-solved on every resize) and from media queries, so
@@ -7436,19 +7436,29 @@ const UI = {
       // clear of the silhouette, so it doesn't carry onto them.
       if (host.querySelectorAll('.card, .trick-card').length !== 1) return;
       const lane = host.parentElement;
+      // Cached by key, not by node: the board rebuilds its cards every render.
+      let idAnc = host;
+      while (idAnc && !idAnc.id) idAnc = idAnc.parentElement;
       const key = ctx + '|' + card.className + '|' + css(card)
-        + '|' + host.className + '|' + ((lane && lane.className) || '');
-      const memo = card._cgMemo;
-      if (memo && memo.key === key) { jobs.push({ card, host, rgb: memo.rgb, w: memo.w }); return; }
+        + '|' + (card.getAttribute('data-card-name') || card.getAttribute('data-trick-name') || '')
+        + '|' + host.className + '|' + ((lane && lane.className) || '')
+        + '|' + ((idAnc && idAnc.id) || '');
+      const cache = this._cgCache || (this._cgCache = new Map());
+      const memo = cache.get(key);
+      // A card that cannot be played is greyed by its own filter; a halo at
+      // full strength behind it would undo that read, so it dims too.
+      const dim = card.classList.contains('unplayable') || card.classList.contains('card-disabled');
+      if (memo) { jobs.push({ card, host, rgb: memo.rgb, w: memo.w, dim }); return; }
       let cs;
       try { cs = getComputedStyle(card); } catch (e) { return; }
       const rgb = (cs.getPropertyValue('--portrait-frame-rgb') || '').trim();
       const w = parseFloat(cs.getPropertyValue('--card-w')) || 110;
-      card._cgMemo = { key, rgb, w };
-      jobs.push({ card, host, rgb, w });
+      if (cache.size > 600) cache.clear();
+      cache.set(key, { rgb, w });
+      jobs.push({ card, host, rgb, w, dim });
     });
     // ---- PHASE 2: WRITE ----
-    jobs.forEach(({ card, host, rgb, w }) => {
+    jobs.forEach(({ card, host, rgb, w, dim }) => {
       // THE IDLE VIBE RIDES THE SLOT at Normal (style.css: VIBES RIDE THE SLOT),
       // so the slot needs the card's desync phase. Copied only when it
       // changed — rewriting it would restart the slot's loop every render.
@@ -7460,10 +7470,6 @@ const UI = {
         }
       }
       if (!rgb) return;
-      // A card that cannot be played is greyed by its own filter; a container
-      // glowing at full strength behind it would undo that read, so the halo
-      // goes with it.
-      const dim = card.classList.contains('unplayable') || card.classList.contains('card-disabled');
       // IDEMPOTENT. This runs on every render; writing the same inline values
       // back each time is wasted style recalc, so skip unless something moved.
       const sig = rgb + '|' + Math.round(w) + '|' + (dim ? 'd' : '');

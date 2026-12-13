@@ -425,7 +425,7 @@ run_suite sim/trick-pace.js
 echo "=== pass-screen.js (the hand-off screen: one renderer, safe names, neon kit) ==="
 run_suite sim/pass-screen.js
 
-echo "=== glow-batch.js (card glow: reads batched before writes, memoized per card) ==="
+echo "=== glow-batch.js (card glow: reads batched before writes, cached by key across re-renders) ==="
 run_suite sim/glow-batch.js
 
 echo "=== shake-noreflow.js (a screen shake never forces a whole-game layout) ==="
@@ -439,6 +439,8 @@ run_suite sim/composited-moments.js
 
 echo "=== idle-ring.js (the AI-thinking ring only spins while the AI is thinking) ==="
 run_suite sim/idle-ring.js
+echo "=== title-legible.js (title subtitle legible over the art; build badge quiet at rest) ==="
+run_suite sim/title-legible.js
 
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js

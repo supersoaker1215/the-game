@@ -24,12 +24,12 @@
     "hash": "c00b4c0a"
   },
   "style-07-playfield.css": {
-    "v": 8,
-    "hash": "e02293d3"
+    "v": 9,
+    "hash": "718aea70"
   },
   "style-08-multiplayer.css": {
-    "v": 11,
-    "hash": "57d1320f"
+    "v": 12,
+    "hash": "d98fa06f"
   },
   "board-v2.css": {
     "v": 108,
@@ -116,8 +116,8 @@
     "hash": "10d54608"
   },
   "ui.js": {
-    "v": 1739,
-    "hash": "5e1850cb"
+    "v": 1740,
+    "hash": "715d2e6e"
   },
   "board-v2.js": {
     "v": 33,

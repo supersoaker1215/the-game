@@ -90,6 +90,40 @@ if (ga) {
   check('a board resize (new card width) re-reads every card', (log.join('').match(/R/g) || []).length === 6, log.join(''));
 }
 
+// REBUILT ELEMENTS HIT THE CACHE TOO. The board re-creates its card nodes on
+// every render, so a memo stored ON the element missed for every board card
+// and forced a full style recalc each time — 274ms of getPropertyValue in a
+// profiled 45s match at the Full tier. The answer is a function of the key,
+// not of the node.
+if (ga) { ga.style.setProperty('--board-card-w', '150px'); }
+UI._applyCardGlow();
+hosts.forEach(function (h, i) {
+  var old = h.firstChild, fresh = document.createElement('div');
+  fresh.className = old.className;
+  fresh.setAttribute('data-card-name', old.getAttribute('data-card-name'));
+  fresh.style.cssText = old.style.cssText;
+  h.removeChild(old); h.appendChild(fresh);
+});
+log.length = 0;
+UI._applyCardGlow();
+check('re-created card nodes with the same key are not re-read', !/R/.test(log.join('')), log.join(''));
+// …but the card NAME is part of the key (styles may select on it).
+var renamed = hosts[1].firstChild;
+renamed.setAttribute('data-card-name', 'Someone Else');
+log.length = 0;
+UI._applyCardGlow();
+check('a different card in the same slot is re-read', (log.join('').match(/R/g) || []).length === 1, log.join(''));
+// …and so is WHERE it sits: same classes, different container.
+var elsewhere = document.createElement('div'); elsewhere.id = 'some-modal';
+var eslot = document.createElement('div'); eslot.className = hosts[0].className;
+var ecard = document.createElement('div'); ecard.className = hosts[0].firstChild.className;
+ecard.setAttribute('data-card-name', hosts[0].firstChild.getAttribute('data-card-name'));
+ecard.style.cssText = hosts[0].firstChild.style.cssText;
+eslot.appendChild(ecard); elsewhere.appendChild(eslot); document.body.appendChild(elsewhere);
+log.length = 0;
+UI._applyCardGlow();
+check('the same card in a different container is read', (log.join('').match(/R/g) || []).length === 1, log.join(''));
+
 window.getComputedStyle = this.getComputedStyle = realGCS;
 print('glow-batch: ' + pass + ' passed, ' + fails.length + ' failed');
 fails.forEach(function (x) { print('  FAIL  ' + x); });

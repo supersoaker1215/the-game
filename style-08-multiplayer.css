@@ -6215,7 +6215,15 @@ html, body { touch-action: manipulation; }
 }
 #main-menu-overlay.ts-menulike .mm-header { align-items: center; text-align: center; }
 #main-menu-overlay.ts-menulike .mm-title { text-align: center; text-indent: 0.26em; }
-#main-menu-overlay.ts-menulike .mm-tagline { text-align: center; text-indent: 0.62em; margin-left: 0; }
+/* LEGIBLE OVER ANY BACKDROP. The subtitle sits over the brightest band of the
+   art (the black hole's accretion disk), and under the white theme it was white
+   on white. A dark halo behind the letters separates them without changing
+   their colour; static, so it costs nothing per frame. (sim/title-legible.js) */
+#main-menu-overlay.ts-menulike .mm-tagline {
+  text-align: center; text-indent: 0.62em; margin-left: 0;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 1px 8px rgba(0, 0, 0, 0.8),
+               0 0 22px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--theme-rgb, 79,195,247), 0.35);
+}
 #main-menu-overlay.ts-menulike .ts-prompt {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   margin: 0; text-align: center; text-indent: 0.36em; white-space: nowrap;

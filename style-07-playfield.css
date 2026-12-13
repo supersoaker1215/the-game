@@ -807,7 +807,11 @@ body.in-match #game-area > .tricks-section {
    running — not sitting over the hand for a whole match. Inline styles on the
    element set everything else, so display is all this needs to own. */
 #clb-build-badge { display: none; }
-body.on-main-menu #clb-build-badge { display: block; }
+body.on-main-menu #clb-build-badge { display: block; opacity: 0.4; transition: opacity 160ms ease-out; }
+/* …a quiet readout at rest, not a debug tag in the corner of the title art;
+   it comes up to full the moment someone reaches for it. (sim/title-legible.js) */
+body.on-main-menu #clb-build-badge:hover,
+body.on-main-menu #clb-build-badge:focus-visible { opacity: 1; }
 
 /* BOARD SIZE FROM ONE VARIABLE.
    --board-card-w is measured by UI._fitBoardToViewport from the height left
