@@ -1836,7 +1836,7 @@ const AI = {
     // headless harness) so nothing there waits on a queue that cannot exist.
     const _afterCast = () => {
       if (typeof UI !== 'undefined' && UI._whenAnnouncementsIdle) {
-        UI._whenAnnouncementsIdle(step, (UI.TRICK_NOTICE_MS || 3500) + 2000);
+        UI._whenAnnouncementsIdle(step, (UI.trickNoticeMs ? UI.trickNoticeMs() : (UI.TRICK_NOTICE_MS || 3500)) + 2000);
       } else step();
     };
     step();

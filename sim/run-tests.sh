@@ -413,6 +413,41 @@ run_suite sim/menu-scene.js
 echo "=== move-styles.js (per-card move animations + Catwoman energy theft) ==="
 run_suite sim/move-styles.js
 
+echo "=== touch-result.js (the Victory/Defeat panel is readable on a phone) ==="
+run_suite sim/touch-result.js
+
+echo "=== gameover-quiet.js (no announcement pops over the result panel) ==="
+run_suite sim/gameover-quiet.js
+
+echo "=== trick-pace.js (trick reveals follow AI speed; a tap skips one) ==="
+run_suite sim/trick-pace.js
+
+echo "=== pass-screen.js (the hand-off screen: one renderer, safe names, neon kit) ==="
+run_suite sim/pass-screen.js
+
+echo "=== glow-batch.js (card glow: reads batched before writes, cached by key across re-renders) ==="
+run_suite sim/glow-batch.js
+
+echo "=== shake-noreflow.js (a screen shake never forces a whole-game layout) ==="
+run_suite sim/shake-noreflow.js
+
+echo "=== strip-batch.js (forecast strip measures all lanes, then pins all cells) ==="
+run_suite sim/strip-batch.js
+
+echo "=== composited-moments.js (round echo, block deflect, result scan: transform/opacity only) ==="
+run_suite sim/composited-moments.js
+
+echo "=== idle-ring.js (the AI-thinking ring only spins while the AI is thinking) ==="
+run_suite sim/idle-ring.js
+echo "=== title-legible.js (title subtitle legible over the art; build badge quiet at rest) ==="
+run_suite sim/title-legible.js
+echo "=== phone-hud-clear.js (phone top bar: log button clear of the round pill; round 40px buttons; pill fits its counters) ==="
+run_suite sim/phone-hud-clear.js
+echo "=== env-chip-ellipsis.js (a long environment name on the centreline ends in an ellipsis) ==="
+run_suite sim/env-chip-ellipsis.js
+echo "=== name-frame-clear.js (card and trick names keep clear of the painted frame and its cut corner) ==="
+run_suite sim/name-frame-clear.js
+
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js
 

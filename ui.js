@@ -3658,10 +3658,7 @@ const UI = {
     if (isLand && now < (this._shakeUntil || 0)) return;
     if (isLand) {
       const lc = 'screen-shake-' + intensity;
-      area.classList.remove('screen-shake', 'screen-shake-light', 'screen-shake-heavy',
-        'screen-shake-land-s', 'screen-shake-land-m', 'screen-shake-land-l');
-      void area.offsetWidth;
-      area.classList.add(lc);
+      this._restartShakeClass(area, lc);
       setTimeout(() => area.classList.remove(lc), 200);
       return;
     }
@@ -3671,13 +3668,25 @@ const UI = {
     const cls = intensity === 'heavy' ? 'screen-shake-heavy'
       : intensity === 'light' ? 'screen-shake-light'
       : 'screen-shake';
-    area.classList.remove('screen-shake', 'screen-shake-light', 'screen-shake-heavy',
-      'screen-shake-land-s', 'screen-shake-land-m', 'screen-shake-land-l');
-    void area.offsetWidth;
-    area.classList.add(cls);
+    this._restartShakeClass(area, cls);
     const dur = intensity === 'heavy' ? 460 : intensity === 'light' ? 220 : 300;
     this._shakeUntil = now + dur;
     setTimeout(() => area.classList.remove(cls), dur);
+  },
+
+  // RESTART A SHAKE WITHOUT A LAYOUT. `void area.offsetWidth` on #game-area
+  // laid out the whole game synchronously on every landing and hit (211ms of
+  // a profiled 45s match). Every shake class has its own keyframes, so a
+  // DIFFERENT class starts fresh the moment it is added. Only the SAME class
+  // needs taking off and putting back, and a frame between the two restarts
+  // it without forcing layout. (sim/shake-noreflow.js)
+  _SHAKE_CLASSES: ['screen-shake', 'screen-shake-light', 'screen-shake-heavy',
+    'screen-shake-land-s', 'screen-shake-land-m', 'screen-shake-land-l'],
+  _restartShakeClass(area, cls) {
+    const same = area.classList.contains(cls);
+    area.classList.remove(...this._SHAKE_CLASSES);
+    if (!same) { area.classList.add(cls); return; }
+    requestAnimationFrame(() => area.classList.add(cls));
   },
 
   _jawsJumpscare(laneIdx, owner) {
@@ -5595,6 +5604,34 @@ const UI = {
     this._2v2TrackerApplyGeom(el);
   },
 
+  // ---- THE HAND-OFF SCREEN (shared) ----
+  // One renderer for every pass gate: 1v1 hotseat, 2v2 turn, 2v2 draft.
+  // opts: name (raw, escaped here), title ('Turn' / 'Draft Turn'), sub (fn of
+  // the escaped name), button, onclick, rgb ('r,g,b' team colour; omitted ->
+  // the player's theme colour). Names are typed by players, so they are
+  // escaped. A seat called "You" reads "Your Turn". (sim/pass-screen.js)
+  _passPanelHtml(opts) {
+    const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const raw = opts.name || 'Next Player';
+    const n = esc(raw);
+    const whose = (raw === 'You') ? 'Your' : `${n}'s`;
+    const style = opts.rgb ? ` style="--pass-rgb:${opts.rgb}"` : '';
+    return `
+      <div class="twov2-pass-panel"${style}>
+        <svg class="twov2-pass-lock" viewBox="0 0 48 48" aria-hidden="true">
+          <path class="tpl-shackle" d="M15 21v-6a9 9 0 0 1 18 0v6" fill="none" stroke-width="3" stroke-linecap="round"/>
+          <rect class="tpl-body" x="10" y="21" width="28" height="20" rx="3" fill="none" stroke-width="3"/>
+          <circle class="tpl-key" cx="24" cy="30" r="2.6"/>
+          <path class="tpl-key" d="M24 32v4" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <div class="twov2-pass-heading">Hand off the device</div>
+        <div class="twov2-pass-name">${whose} ${esc(opts.title || 'Turn')}</div>
+        <div class="twov2-pass-sub">${opts.sub ? opts.sub(n) : ''}</div>
+        <button class="twov2-btn twov2-btn-pri twov2-ready-btn" onclick="${opts.onclick}">${esc(opts.button)}</button>
+      </div>`;
+  },
+
   // ---- 1v1 local pass gate (hotseat) ----
   // Reuses the 2v2 pass-screen chrome inside a fixed opaque overlay so it
   // covers whatever screen is behind it (draft or board) without touching
@@ -5608,19 +5645,11 @@ const UI = {
       document.body.appendChild(ov);
     }
     const name = (s.pendingHotseatPass && s.pendingHotseatPass.name) || 'Next Player';
-    ov.innerHTML = `
-      <div class="twov2-pass-panel">
-        <div class="twov2-pass-icon">🔒</div>
-        <div class="twov2-pass-heading">Hand off the device</div>
-        <div class="twov2-pass-name">${name}'s Turn</div>
-        <div class="twov2-pass-sub">
-          Don't show the screen until ${name} is holding it.
-        </div>
-        <button class="twov2-btn twov2-btn-pri twov2-ready-btn"
-                onclick="Game.confirmHotseatPass()">
-          I'm Ready — Show My Cards
-        </button>
-      </div>`;
+    ov.innerHTML = this._passPanelHtml({
+      name, title: 'Turn',
+      sub: (n) => `Don't show the screen until ${n} is holding it.`,
+      button: "I'm Ready — Show My Cards", onclick: 'Game.confirmHotseatPass()',
+    });
   },
   _removeHotseatPass() {
     const ov = document.getElementById('hotseat-pass-overlay');
@@ -7369,8 +7398,30 @@ const UI = {
   //
   // Runs from applyTronFx, which already walks every card after every render
   // — so any surface, present or future, is covered without knowing about it.
+  // READ EVERYTHING, THEN WRITE EVERYTHING. Each getComputedStyle after an
+  // inline write forces a fresh style recalc, so reading and writing card by
+  // card recalculated once PER CARD on every render — 571ms of main thread in
+  // a profiled 45s match, the largest single cost in the game. Phase 1 only
+  // reads; phase 2 only writes; the browser recalculates once.
+  // (sim/glow-batch.js)
   _applyCardGlow() {
     if (typeof document === 'undefined') return;
+    const jobs = [];
+    // CACHED BY KEY. Even batched, one read after a render forces a full
+    // style recalc. The colour is a function of this key — the card's name,
+    // classes and inline style, its slot's and lane's classes, its nearest
+    // id'd ancestor, the body's classes, the theme vars on the root — so a
+    // known key reuses its answer, even on a freshly rebuilt node.
+    // (sim/glow-batch.js)
+    // Card WIDTHS come from inline vars on #game-area (--board-card-w,
+    // --hand-card-w, re-solved on every resize) and from media queries, so
+    // those are in the key too.
+    const de = document.documentElement;
+    const ga = document.getElementById('game-area');
+    const css = (el) => (el && el.style && el.style.cssText) || '';
+    const ctx = (document.body.className || '') + '#' + css(de)
+      + '#' + css(ga) + '#' + window.innerWidth + 'x' + window.innerHeight;
+    // ---- PHASE 1: READ ----
     document.querySelectorAll('.card[data-card-name], .trick-card[data-trick-name]').forEach((card) => {
       const host = card.parentElement;
       if (!host || host === document.body) return;
@@ -7384,6 +7435,30 @@ const UI = {
       // out), but the halo radius is 0.08 of the card's width and they sit
       // clear of the silhouette, so it doesn't carry onto them.
       if (host.querySelectorAll('.card, .trick-card').length !== 1) return;
+      const lane = host.parentElement;
+      // Cached by key, not by node: the board rebuilds its cards every render.
+      let idAnc = host;
+      while (idAnc && !idAnc.id) idAnc = idAnc.parentElement;
+      const key = ctx + '|' + card.className + '|' + css(card)
+        + '|' + (card.getAttribute('data-card-name') || card.getAttribute('data-trick-name') || '')
+        + '|' + host.className + '|' + ((lane && lane.className) || '')
+        + '|' + ((idAnc && idAnc.id) || '');
+      const cache = this._cgCache || (this._cgCache = new Map());
+      const memo = cache.get(key);
+      // A card that cannot be played is greyed by its own filter; a halo at
+      // full strength behind it would undo that read, so it dims too.
+      const dim = card.classList.contains('unplayable') || card.classList.contains('card-disabled');
+      if (memo) { jobs.push({ card, host, rgb: memo.rgb, w: memo.w, dim }); return; }
+      let cs;
+      try { cs = getComputedStyle(card); } catch (e) { return; }
+      const rgb = (cs.getPropertyValue('--portrait-frame-rgb') || '').trim();
+      const w = parseFloat(cs.getPropertyValue('--card-w')) || 110;
+      if (cache.size > 600) cache.clear();
+      cache.set(key, { rgb, w });
+      jobs.push({ card, host, rgb, w, dim });
+    });
+    // ---- PHASE 2: WRITE ----
+    jobs.forEach(({ card, host, rgb, w, dim }) => {
       // THE IDLE VIBE RIDES THE SLOT at Normal (style.css: VIBES RIDE THE SLOT),
       // so the slot needs the card's desync phase. Copied only when it
       // changed — rewriting it would restart the slot's loop every render.
@@ -7394,15 +7469,7 @@ const UI = {
           else host.style.removeProperty('--vibe-delay');
         }
       }
-      let cs;
-      try { cs = getComputedStyle(card); } catch (e) { return; }
-      const rgb = (cs.getPropertyValue('--portrait-frame-rgb') || '').trim();
       if (!rgb) return;
-      const w = parseFloat(cs.getPropertyValue('--card-w')) || 110;
-      // A card that cannot be played is greyed by its own filter; a container
-      // glowing at full strength behind it would undo that read, so the halo
-      // goes with it.
-      const dim = card.classList.contains('unplayable') || card.classList.contains('card-disabled');
       // IDEMPOTENT. This runs on every render; writing the same inline values
       // back each time is wasted style recalc, so skip unless something moved.
       const sig = rgb + '|' + Math.round(w) + '|' + (dim ? 'd' : '');
@@ -11775,6 +11842,26 @@ const UI = {
   // than flat px because the same overlay is 94px on a hand card and 280 in the
   // codex.
   CN_FIT_BREATH: 0.14,
+  // …AND CLEAR OF THE FRAME YOU CAN SEE. The card is clip-pathed a FIXED
+  // ~10px inside its box, so the painted frame (.cf-frame) is narrower than
+  // the box the fraction is taken from. On a desktop card the fraction still
+  // clears it; on a 72px phone card the clip ate the reserve and names ran
+  // into both sides of a 52px frame. Cap at the frame less this, each side.
+  // (sim/name-frame-clear.js)
+  CN_FIT_EDGE_MIN: 4,
+  // The widest a name may paint inside the visible frame, or Infinity if the
+  // card has none. A READ — called in fitCardNames' measure phase.
+  _cnFrameCap(host) {
+    if (!host) return Infinity;
+    const kids = host.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i].classList && kids[i].classList.contains('cf-frame')) {
+        const w = kids[i].getBoundingClientRect().width;
+        return w > 0 ? w - 2 * this.CN_FIT_EDGE_MIN : Infinity;
+      }
+    }
+    return Infinity;
+  },
   _cnFitPending: false,
   _cnFitFontsHooked: false,
   // The webfont race: the first fit can run while Chakra Petch is still
@@ -11911,6 +11998,7 @@ const UI = {
       j.ink = this._cnInkWidth(j.el);
       const host = j.el.closest('.card, .trick-card');
       j.hostW = host ? host.getBoundingClientRect().width : 0;
+      j.frameCap = this._cnFrameCap(host);
     });
     jobs.forEach(j => {
       let need = (j.natural > 0 && j.avail > 0 && j.natural > j.avail + this.CN_FIT_SLOP)
@@ -11921,7 +12009,7 @@ const UI = {
       // Wrapped names are left alone: ink measures the widest LINE, so a
       // two-line name is already inside the limit.
       if (j.hostW > 0 && j.ink > 0) {
-        const limit = j.hostW * (1 - this.CN_FIT_BREATH * 2);
+        const limit = Math.min(j.hostW * (1 - this.CN_FIT_BREATH * 2), j.frameCap);
         if (j.ink > limit) need = Math.min(need, limit / j.ink);
       }
       const fit = Math.max(this.CN_FIT_MIN, need);
@@ -12051,7 +12139,7 @@ const UI = {
         const hostW = host ? host.getBoundingClientRect().width : 0;
         const ink = this._cnInkWidth(el);
         if (hostW > 0 && ink > 0) {
-          const limit = hostW * (1 - this.CN_FIT_BREATH * 2);
+          const limit = Math.min(hostW * (1 - this.CN_FIT_BREATH * 2), this._cnFrameCap(host));
           if (ink > limit + this.CN_FIT_SLOP) {
             ideal = Math.min(ideal, cur * (limit / ink));
             over = true;
@@ -12605,6 +12693,14 @@ const UI = {
   // deciding. The reveal lives in the gutter column, not over the board, so
   // leaving it up blocks nothing.
   TRICK_NOTICE_MS: 7000,
+  // ...scaled by the AI-speed setting, which is the player's own answer to
+  // "how long do I want to watch the other side's turn". Normal is the
+  // authored 7s; fast halves it; slow gives a little more. Every hold and the
+  // AI's wait read this one method, so they cannot drift. (sim/trick-pace.js)
+  trickNoticeMs() {
+    const k = { fast: 0.5, normal: 1, slow: 1.2 }[this.settings && this.settings.aiSpeed] || 1;
+    return Math.round(this.TRICK_NOTICE_MS * k);
+  },
 
   // Paces the AI's trick loop on the ANNOUNCEMENTS rather than a guessed
   // number: one trick, its notice, then the next — otherwise several tricks
@@ -12645,7 +12741,7 @@ const UI = {
     // holdMs on the ITEM, not on the shared 2100 default — that default is also
     // showCardReveal's (every non-trick reveal), and raising it would slow all
     // of them.
-    this._trickRevealQueue.push({ name, desc: desc || '', cost, mine: !!mine, who: who || null, holdMs: this.TRICK_NOTICE_MS });
+    this._trickRevealQueue.push({ name, desc: desc || '', cost, mine: !!mine, who: who || null, holdMs: this.trickNoticeMs() });
     if (!this._trickRevealActive) this._nextTrickReveal();
   },
   // Reveal a CARD the same way tricks are revealed — full art + a custom label —
@@ -12798,11 +12894,23 @@ const UI = {
     this._revealHome().appendChild(wrap);
     this._fitRevealToColumn(wrap);
     if (item.onShow) { try { item.onShow(); } catch (e) {} }
-    // Hold, then exit + advance the queue.
-    setTimeout(() => {
+    // Hold, then exit + advance the queue. TAP TO SKIP: the card takes a tap
+    // and leaves at once, so a reveal never holds a player who has read it.
+    // `gone` makes the exit run once, so the skipped panel's own hold timer
+    // can't take down the reveal that replaced it.
+    let gone = false;
+    const leave = () => {
+      if (gone) return;
+      gone = true;
       wrap.classList.add('tr-exit');
       setTimeout(() => { wrap.remove(); this._nextTrickReveal(); }, 240);
-    }, hold);
+    };
+    const revealCard = wrap.querySelector('.trick-reveal-card');
+    if (revealCard) {
+      revealCard.title = 'Tap to skip';
+      revealCard.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); leave(); });
+    }
+    setTimeout(() => { leave(); }, hold);
   },
 
   // ===================== TITAN ENTRANCE (cost 9-10) =====================
@@ -13359,6 +13467,17 @@ const UI = {
       setTimeout(next, item.holdMs + 800); // safety net, never the primary path
     };
     step();
+  },
+
+  // Drop every queued announcement and take down the toast that is up. The
+  // active item's safety-net timer in _stage still fires and finds the queue
+  // empty, so nothing is left wedged.
+  _silenceStage() {
+    this._stageQ = [];
+    this._stageBusy = false;
+    clearTimeout(this._aiTrickTimeout);
+    const toast = document.getElementById('ai-trick-toast');
+    if (toast) { toast.classList.remove('active'); toast.style.display = 'none'; }
   },
 
   showAITrickToast(name, desc, kind) {
@@ -15451,10 +15570,15 @@ const UI = {
       const padT = parseFloat(cs.paddingTop) || 0;
       const padB = parseFloat(cs.paddingBottom) || 0;
       const stripRect = strip.getBoundingClientRect();
+      // EVERY LANE IS MEASURED BEFORE ANY CELL MOVES. Reading a lane's rect
+      // after the previous cell's write forced a layout per lane; the lanes
+      // don't depend on the cells, so one batch of reads, then the writes.
+      // (sim/strip-batch.js)
+      const laneRects = [];
+      cellEls.forEach((cell, i) => { laneRects[i] = lanes[i] ? lanes[i].getBoundingClientRect() : null; });
       cellEls.forEach((cell, i) => {
-        const lane = lanes[i];
-        if (!lane) return;
-        const r = lane.getBoundingClientRect();
+        const r = laneRects[i];
+        if (!r) return;
         cell.style.position = 'absolute';
         cell.style.top = padT + 'px';
         cell.style.bottom = padB + 'px';
@@ -15714,6 +15838,10 @@ const UI = {
       overlay.style.display = 'none';
       return;
     }
+    // THE MATCH IS OVER, SO IS THE NEWS. Announcements queued on UI._stage
+    // draw at z-index 600, above this overlay, and would keep popping one by
+    // one over the result panel. (sim/gameover-quiet.js)
+    this._silenceStage();
     // Rematch is available everywhere except roguelite. Online 1v1 and 2v2
     // stay in the SAME room: the authority (host / p1) re-runs the draft and
     // its broadcast carries the peer(s) in. rematch() routes each mode.

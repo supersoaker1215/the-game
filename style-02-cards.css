@@ -2735,11 +2735,19 @@ body.mobile-card-dragging #tron-cursor-trail { display: none; }
   opacity: 0.22;
   transition: opacity 200ms var(--ease-snap), box-shadow 200ms var(--ease-snap), transform 200ms var(--ease-snap);
 }
-.game-over-content:hover {
+.game-over-content:hover,
+.game-over-content:focus-within {
   opacity: 1;
   box-shadow:
     0 0 18px rgba(255,255,255,0.55),
     0 0 38px rgba(255,255,255,0.25);
+}
+/* NO HOVER, NO TRANSLUCENCY. A touch screen can't hover, so the 22% resting
+   state above left the Victory/Defeat panel — stats, Rematch, Main Menu —
+   unreadable on a phone for good. Touch players see the final board with the
+   peek toggle (×) instead, so here the panel rests solid. (sim/touch-result.js) */
+@media (hover: none) {
+  .game-over-content { opacity: 1; }
 }
 /* Cinematic hold — the result panel is kept hidden + pushed down while
    the board camera push-in plays solo for the first ~520ms (see the
