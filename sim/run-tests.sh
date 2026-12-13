@@ -445,6 +445,8 @@ echo "=== phone-hud-clear.js (phone top bar: log button clear of the round pill;
 run_suite sim/phone-hud-clear.js
 echo "=== env-chip-ellipsis.js (a long environment name on the centreline ends in an ellipsis) ==="
 run_suite sim/env-chip-ellipsis.js
+echo "=== name-frame-clear.js (card and trick names keep clear of the painted frame and its cut corner) ==="
+run_suite sim/name-frame-clear.js
 
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js

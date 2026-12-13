@@ -11842,6 +11842,26 @@ const UI = {
   // than flat px because the same overlay is 94px on a hand card and 280 in the
   // codex.
   CN_FIT_BREATH: 0.14,
+  // …AND CLEAR OF THE FRAME YOU CAN SEE. The card is clip-pathed a FIXED
+  // ~10px inside its box, so the painted frame (.cf-frame) is narrower than
+  // the box the fraction is taken from. On a desktop card the fraction still
+  // clears it; on a 72px phone card the clip ate the reserve and names ran
+  // into both sides of a 52px frame. Cap at the frame less this, each side.
+  // (sim/name-frame-clear.js)
+  CN_FIT_EDGE_MIN: 4,
+  // The widest a name may paint inside the visible frame, or Infinity if the
+  // card has none. A READ — called in fitCardNames' measure phase.
+  _cnFrameCap(host) {
+    if (!host) return Infinity;
+    const kids = host.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i].classList && kids[i].classList.contains('cf-frame')) {
+        const w = kids[i].getBoundingClientRect().width;
+        return w > 0 ? w - 2 * this.CN_FIT_EDGE_MIN : Infinity;
+      }
+    }
+    return Infinity;
+  },
   _cnFitPending: false,
   _cnFitFontsHooked: false,
   // The webfont race: the first fit can run while Chakra Petch is still
@@ -11978,6 +11998,7 @@ const UI = {
       j.ink = this._cnInkWidth(j.el);
       const host = j.el.closest('.card, .trick-card');
       j.hostW = host ? host.getBoundingClientRect().width : 0;
+      j.frameCap = this._cnFrameCap(host);
     });
     jobs.forEach(j => {
       let need = (j.natural > 0 && j.avail > 0 && j.natural > j.avail + this.CN_FIT_SLOP)
@@ -11988,7 +12009,7 @@ const UI = {
       // Wrapped names are left alone: ink measures the widest LINE, so a
       // two-line name is already inside the limit.
       if (j.hostW > 0 && j.ink > 0) {
-        const limit = j.hostW * (1 - this.CN_FIT_BREATH * 2);
+        const limit = Math.min(j.hostW * (1 - this.CN_FIT_BREATH * 2), j.frameCap);
         if (j.ink > limit) need = Math.min(need, limit / j.ink);
       }
       const fit = Math.max(this.CN_FIT_MIN, need);
@@ -12118,7 +12139,7 @@ const UI = {
         const hostW = host ? host.getBoundingClientRect().width : 0;
         const ink = this._cnInkWidth(el);
         if (hostW > 0 && ink > 0) {
-          const limit = hostW * (1 - this.CN_FIT_BREATH * 2);
+          const limit = Math.min(hostW * (1 - this.CN_FIT_BREATH * 2), this._cnFrameCap(host));
           if (ink > limit + this.CN_FIT_SLOP) {
             ideal = Math.min(ideal, cur * (limit / ink));
             over = true;

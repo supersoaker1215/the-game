@@ -638,6 +638,11 @@ body.in-match .settings-cog { font-size: 17px !important; }
   /* Lanes are ~60px wide here: tighter tracking fits most of an environment
      name ("BOILER RO…" rather than "BOILE…"). */
   .lane-sep > .lane-number.lane-number-env { letter-spacing: 0.4px; padding: 0 5px; }
+  /* The trick frame's bottom-right corner is cut at a fixed 10.56px. In a
+     46px phone frame the name's last line reached within ~3px of the right
+     edge and 1.2px of the bottom, so the cut sliced its last letter. Lifted
+     clear of it. (Desktop's line sits 14px in — clear.) (sim/name-frame-clear.js) */
+  .trick-cards .trick-card .card-name-overlay { padding-bottom: 12px; }
 }
 
 /* ============================================================
@@ -5172,6 +5177,23 @@ body:not(.ambient-motion) .board-section .crt-scanlines { animation: none !impor
   white-space: normal;
   line-height: 1.05;
 }
+/* …and a SINGLE word too wide at the floor has no space to wrap at, so it
+   hyphenates (the page is lang="en") rather than losing its tail: "ASSIMI-
+   LATE", not "ASSIMIL". (sim/name-frame-clear.js) */
+.cn-text.cn-wrap { -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
+/* (Hyphenation needs a dictionary the browser may not ship — headless
+   Chromium on Linux has none — so `anywhere` is the last resort: a complete
+   word over two lines beats a clipped one.) */
+
+/* THE TRAY TRICK'S SPACING SHRINKS WITH ITS NAME. It inherited the overlay's
+   0.13em — and an inherited em is the parent's computed PX (1.69px), fixed
+   while --cn-fit scales the font, so a fitted name kept full-size gaps. The
+   same 0.13em declared on the text itself: identical at fit 1, scales below.
+   (sim/name-frame-clear.js) */
+.trick-cards .trick-card .card-name-overlay .cn-text { letter-spacing: 0.13em; }
+/* Pinned at the floor and still too wide: tighten to the trick-draft house
+   tracking before anything breaks. */
+.trick-cards .trick-card .card-name-overlay .cn-text.cn-wrap { letter-spacing: 0.02em; }
 
 /* ============================================================
    THE TRICK FACE JOINS THE CARD FACE (2026-08-26)
