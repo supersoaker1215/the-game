@@ -441,6 +441,10 @@ echo "=== idle-ring.js (the AI-thinking ring only spins while the AI is thinking
 run_suite sim/idle-ring.js
 echo "=== title-legible.js (title subtitle legible over the art; build badge quiet at rest) ==="
 run_suite sim/title-legible.js
+echo "=== phone-hud-clear.js (phone top bar: log button clear of the round pill; round 40px buttons; pill fits its counters) ==="
+run_suite sim/phone-hud-clear.js
+echo "=== env-chip-ellipsis.js (a long environment name on the centreline ends in an ellipsis) ==="
+run_suite sim/env-chip-ellipsis.js
 
 echo "=== dissolve-owner.js (a death never throws; kill flash credits the right side) ==="
 run_suite sim/dissolve-owner.js

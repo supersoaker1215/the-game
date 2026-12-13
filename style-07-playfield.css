@@ -560,12 +560,23 @@ body.in-match .settings-cog {
   right: auto !important;
   width: var(--hudc-size) !important;
   height: var(--hudc-size) !important;
+  /* …and min-height, or the phone baseline `button { min-height: 40px }`
+     wins over the height and the circles render 36x40 ovals. */
+  min-height: var(--hudc-size) !important;
   border-radius: 50% !important;   /* the log was a rounded square — the
                                       other two are circles, and circles win:
                                       the cog and hint are the pair the player
                                       already knows by shape */
   transform: none !important;
   display: flex; align-items: center; justify-content: center;
+}
+/* 44px TO THE THUMB. The circles are 36px to sit level with the round pill,
+   under the 44px touch minimum; an invisible ring 4px out gives each a real
+   hit area without changing what is drawn. (sim/phone-hud-clear.js) */
+body.in-match .log-drawer-toggle::after,
+body.in-match .cheat-help-toggle::after,
+body.in-match .settings-cog::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
 }
 /* The toggle used to be hidden outside a match simply by living inside
    #game-area (display:none between matches). Now that it is at body level
@@ -600,6 +611,33 @@ body.in-match .settings-cog { font-size: 17px !important; }
   body.in-match {
     --hudc-left: calc(100vw - (3 * var(--hudc-size) + 2 * var(--hudc-gap)) - 12px);
   }
+}
+/* PHONE: THE LOG TAKES THE TOP-LEFT CORNER. The anchor above reserves room
+   for three buttons, but on a phone the ? is gone (Settings → Help), so the
+   log sat at slot 0 — right on top of TRICKS in the round pill, with a hole
+   where ? used to be. The top-left corner is free: the log mirrors the gear,
+   and the pill stays centred between them. (sim/phone-hud-clear.js) */
+@container (max-width: 520px) {
+  body.in-match .log-drawer-toggle { left: max(10px, env(safe-area-inset-left)); }
+  /* 40px circles on a phone. The gear's hover sweep (.tron-fx) needs
+     overflow:hidden, which also clips the invisible hit ring, so the circle
+     itself carries the touch size here. Was 36x40 (an oval) before the
+     min-height pin; this keeps that height and makes it round. Nudged up 2px
+     so the centres stay level with the round pill. */
+  body.in-match .log-drawer-toggle,
+  body.in-match .settings-cog {
+    --hudc-size: 40px;
+    top: calc(var(--hudc-top) - 2px) !important;
+  }
+  /* The round pill keeps its counters INSIDE it. style-02's phone rule set a
+     tight gap, but a later global `gap: 14px; padding: 6px 18px` overrode it,
+     and at 360px TRICKS hung out past the pill's edge. Restated here, after
+     both, horizontally only (the pill's height is a token the buttons align
+     to). (sim/phone-hud-clear.js) */
+  .hud-pill-main { gap: 6px; padding-inline: 10px; }
+  /* Lanes are ~60px wide here: tighter tracking fits most of an environment
+     name ("BOILER RO…" rather than "BOILE…"). */
+  .lane-sep > .lane-number.lane-number-env { letter-spacing: 0.4px; padding: 0 5px; }
 }
 
 /* ============================================================
@@ -2893,12 +2931,17 @@ body:not(.ambient-motion) .board-section .crt-scanlines { animation: none !impor
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* inline-flex, NOT flex: as a block-level flex container the pill filled
-     the whole centreline and every name measured the same clamped width,
-     so a short name looked identical to a long one. */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  /* A BLOCK BOX, NOT FLEX. It was inline-flex (so a short name would not
+     fill the centreline), but .lane-sep is itself flex, which blockifies its
+     child to `flex` — and a flex container does not apply text-overflow to
+     its own text. Centred overflow spilled out BOTH ends: "BOILER ROOM" read
+     "OILER ROO". As a flex item a block box still shrinks to its content, and
+     it takes the ellipsis. Centred by text-align + line-height instead:
+     16px = the 18px border-box less its 1px top and bottom border.
+     (sim/env-chip-ellipsis.js) */
+  display: block;
+  text-align: center;
+  line-height: 16px;
   /* It opens the environment's card, so it has to read as a control. The
      house language is grow + glow, never a box — the pill outline is already
      the number's, so hover only lifts and brightens. Fast-out / slow-in like
